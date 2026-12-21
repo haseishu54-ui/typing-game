@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>のむらはると - チャット</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:#d8dbe3;font-family:"Hiragino Sans","Noto Sans JP","Yu Gothic",system-ui,sans-serif;color:#111}
+#app{position:relative;margin:0 auto;max-width:430px;height:100dvh;display:flex;flex-direction:column;background:#92b3c8;overflow:hidden;box-shadow:0 0 0 1px #0001}
+/* header */
+#head{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px;background:#f6f6f8;border-bottom:1px solid #0001}
+#head .back{font-size:22px;color:#222;width:24px;text-align:center;cursor:default}
+#head .av{width:38px;height:38px;border-radius:50%;flex:none}
+#head .name{font-weight:700;font-size:14px;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#head .ic{width:30px;height:30px;border:0;background:none;padding:3px;cursor:pointer;color:#555;position:relative;flex:none}
+#head .ic svg{width:100%;height:100%}
+#head .ic.red{color:#f0383a}
+#head .ic.red::after{content:"";position:absolute;top:1px;right:0;width:8px;height:8px;border-radius:50%;background:#f0383a;border:1.5px solid #f6f6f8}
+#head .ic.off{opacity:.35}
+/* messages */
+#msgs{flex:1;overflow-y:auto;padding:12px 12px 20px;display:flex;flex-direction:column;gap:10px;scroll-behavior:smooth}
+.row{display:flex;gap:8px;align-items:flex-start;max-width:100%}
+.row.me{justify-content:flex-end}
+.row .av{width:36px;height:36px;border-radius:50%;flex:none;background:#fff}
+.stack{display:flex;flex-direction:column;max-width:78%}
+.row.me .stack{align-items:flex-end}
+.bubble{padding:8px 12px;border-radius:18px;font-size:14px;line-height:1.5;word-break:break-word;white-space:pre-wrap}
+.me .bubble{background:#7cfc00;border-top-right-radius:6px}
+.ai .bubble{background:#fff;border-top-left-radius:6px}
+.meta{font-size:9px;color:#333a;margin-top:2px;display:flex;gap:6px;align-items:center}
+.me .meta{color:#1a5d1a}
+.read{font-size:11px;font-weight:700;color:#0a7a2a;margin-top:1px}
+.vidbub{background:#fff;border-radius:18px;padding:6px;border-top-left-radius:6px;width:min(280px,72vw)}
+.vidbub video{width:100%;border-radius:12px;display:block;background:#000;max-height:60dvh}
+.vidbub .cap{padding:8px 6px 4px;font-size:14px}
+.sys{align-self:center;background:#0004;color:#fff;font-size:11px;padding:3px 12px;border-radius:12px}
+.typing .bubble{display:flex;gap:4px;padding:12px 14px}
+.typing i{width:6px;height:6px;border-radius:50%;background:#aaa;animation:b 1s infinite}
+.typing i:nth-child(2){animation-delay:.15s}.typing i:nth-child(3){animation-delay:.3s}
+@keyframes b{0%,60%,100%{transform:none;opacity:.5}30%{transform:translateY(-4px);opacity:1}}
+/* input */
+#bar{flex:none;display:flex;align-items:center;gap:8px;padding:8px 10px calc(8px + env(safe-area-inset-bottom));background:#f6f6f8;position:relative}
+#bar button{border:0;background:none;width:34px;height:34px;font-size:22px;color:#444;cursor:pointer;flex:none;padding:0}
+#bar button.mic.on{color:#e33;animation:pulse 1s infinite}
+#inp{flex:1;min-width:0;border:0;background:#e6e6ea;border-radius:20px;padding:10px 14px;font-size:15px;outline:none;font-family:inherit}
+#menu,#emojis{position:absolute;bottom:58px;left:8px;right:8px;background:#fff;border-radius:12px;box-shadow:0 4px 18px #0003;padding:8px;display:none;z-index:5}
+#menu.show,#emojis.show{display:flex;flex-wrap:wrap;gap:6px}
+#menu button{width:auto;height:auto;font-size:13px;background:#eef;border-radius:8px;padding:8px 10px}
+#emojis button{font-size:24px}
+#toLatest{position:absolute;right:14px;bottom:70px;background:#fff;color:#0a7a2a;font-weight:700;font-size:13px;border-radius:20px;padding:9px 16px;box-shadow:0 2px 8px #0003;cursor:pointer;display:none}
+/* call overlay */
+#call{position:absolute;inset:0;z-index:20;background:#111;color:#fff;display:none;flex-direction:column;align-items:center;overflow:hidden}
+#call.show{display:flex}
+#call .bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#call.video .bg{display:block}
+#call.voice{background:linear-gradient(160deg,#2b3a55,#0f1722)}
+#call .shade{position:absolute;inset:0;background:linear-gradient(#0008,#0000 30%,#0000 55%,#000b)}
+#call .top{position:relative;margin-top:calc(36px + env(safe-area-inset-top));text-align:center;text-shadow:0 1px 6px #000a}
+#call .top .n{font-size:24px;font-weight:700}
+#call .top .s{font-size:14px;opacity:.9;margin-top:4px}
+#call .bigav{position:relative;width:140px;height:140px;border-radius:50%;margin-top:60px;background:#fff;display:none}
+#call.voice .bigav{display:block;animation:pulse 2s infinite}
+#call.video.ringing .bigav{display:block}
+@keyframes pulse{0%{box-shadow:0 0 0 0 #7cfc0088}100%{box-shadow:0 0 0 36px #7cfc0000}}
+#caption{position:relative;margin:auto 20px 12px;background:#000a;padding:10px 16px;border-radius:12px;font-size:16px;text-align:center;min-height:20px;max-width:90%;opacity:0;transition:opacity .2s}
+#caption.show{opacity:1}
+#call .btns{position:relative;display:flex;gap:36px;margin-bottom:calc(40px + env(safe-area-inset-bottom))}
+.cbtn{width:68px;height:68px;border-radius:50%;border:0;color:#fff;font-size:28px;cursor:pointer;display:flex;align-items:center;justify-content:center}
+.cbtn.end{background:#f0383a}.cbtn.ok{background:#1fc34a}.cbtn.mute{background:#fff3}
+.cbtn.mute.on{background:#fff;color:#111}
+.cbtn svg{width:32px;height:32px}
+/* settings */
+#set{position:absolute;inset:0;z-index:30;background:#f2f3f7;display:none;flex-direction:column}
+#set.show{display:flex}
+#set header{display:flex;align-items:center;padding:12px 14px;background:#fff;font-weight:700;gap:8px;border-bottom:1px solid #0001}
+#set header span{flex:1}
+#set header button{border:0;background:#06c755;color:#fff;border-radius:8px;padding:8px 14px;font-weight:700;cursor:pointer}
+#set header button.g{background:#ddd;color:#333}
+.tabs{display:flex;background:#fff;border-bottom:1px solid #0001}
+.tabs button{flex:1;border:0;background:none;padding:10px 4px;font-size:12px;font-weight:700;color:#777;border-bottom:3px solid transparent;cursor:pointer}
+.tabs button.on{color:#06c755;border-color:#06c755}
+#setBody{flex:1;overflow-y:auto;padding:12px}
+.card{background:#fff;border-radius:10px;padding:10px 12px;margin-bottom:10px}
+.card label{display:block;font-size:12px;color:#555;margin:6px 0 3px}
+.card input[type=text],.card input[type=number],.card textarea{width:100%;border:1px solid #ccd;border-radius:6px;padding:7px 9px;font-size:14px;font-family:inherit}
+.card textarea{min-height:70px}
+.item{display:flex;gap:6px;align-items:center;margin-bottom:6px}
+.item b{width:26px;text-align:right;font-size:11px;color:#888;flex:none}
+.item input{flex:1}
+.hint{font-size:11px;color:#666;line-height:1.6;margin:0 0 8px}
+.hint code{background:#eee;padding:1px 4px;border-radius:3px}
+.inline{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.inline button{border:0;background:#eef;border-radius:8px;padding:8px 10px;cursor:pointer;font-size:13px}
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="head">
+    <span class="back">‹</span>
+    <svg class="av" id="hav" viewBox="0 0 100 100"></svg>
+    <div class="name" id="hname">のむらはると</div>
+    <button class="ic red" id="bLive" title="動画を送らせる"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg></button>
+    <button class="ic" id="bPalette" title="背景色"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3a9 9 0 100 18c1.5 0 2-1 1.5-2s-.5-2 1-2H17a4 4 0 004-4c0-5-4-10-9-10z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7" r="1"/><circle cx="15" cy="7.5" r="1"/></svg></button>
+    <button class="ic" id="bVoice" title="音声通話"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M5 4h4l2 5-2.5 1.5a11 11 0 005 5L15 13l5 2v4a2 2 0 01-2 2A15 15 0 013 6a2 2 0 012-2z"/></svg></button>
+    <button class="ic" id="bVideo" title="ビデオ通話"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="2.5" y="6.5" width="13" height="11" rx="2.5"/><path d="M15.5 10.5l6-3.5v10l-6-3.5z"/></svg></button>
+    <button class="ic" id="bSet" title="設定"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg></button>
+    <button class="ic" id="bBell" title="着信音 ON/OFF"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 17V11a6 6 0 0112 0v6l2 2H4zM10 21h4"/></svg></button>
+  </div>
+
+  <div id="msgs"></div>
+  <div id="toLatest">↓ 最新へ</div>
+
+  <div id="menu">
+    <button data-a="video">🎬 動画を送らせる</button>
+    <button data-a="vc">📹 ビデオ通話</button>
+    <button data-a="tel">📞 音声通話</button>
+    <button data-a="clear">🗑 履歴を消す</button>
+  </div>
+  <div id="emojis"></div>
+  <div id="bar">
+    <button id="bPlus">＋</button>
+    <input id="inp" placeholder="メッセージを入力" autocomplete="off">
+    <button id="bEmoji">☺</button>
+    <button id="bMic" class="mic">🎤</button>
+  </div>
+
+  <!-- 通話画面 -->
+  <div id="call">
+    <img class="bg" id="callGif" alt="">
+    <div class="shade"></div>
+    <div class="top"><div class="n" id="callName"></div><div class="s" id="callStat"></div></div>
+    <svg class="bigav" id="callAv" viewBox="0 0 100 100"></svg>
+    <div id="caption"></div>
+    <div class="btns" id="callBtns"></div>
+  </div>
+
+  <!-- 設定 -->
+  <div id="set">
+    <header><span>⚙ 設定</span><button class="g" id="setReset">初期化</button><button id="setSave">保存して閉じる</button></header>
+    <div class="tabs" id="tabs">
+      <button data-t="gen" class="on">基本</button>
+      <button data-t="msg">返信30</button>
+      <button data-t="vc">ビデオ台詞20</button>
+      <button data-t="tel">音声台詞20</button>
+    </div>
+    <div id="setBody"></div>
+  </div>
+</div>
+
+<script>
+/* =========================================================
+   設定の初期値（画面の「⚙ 設定」からも編集できます）
+   ========================================================= */
+const ASSETS = {
+  videos: ['assets/video1.mp4', 'assets/video2.mp4'],       // ランダムで送られる動画
+  posters: ['assets/video1.jpg', 'assets/video2.jpg'],
+  videoMessages: ['うるせえ', 'これでも見とけ！'],            // 動画と一緒に送るメッセージ
+  callGif: 'assets/call.gif',                               // ビデオ通話中ずっと流れるGIF
+  /* mp3 は後で入れてください。
+     ビデオ通話: audio/video/01.mp3 ～ 20.mp3
+     音声通話  : audio/voice/01.mp3 ～ 20.mp3  （ファイル名の拡張子違いは下の関数で変更可） */
+  videoCallMp3: i => `audio/video/${String(i+1).padStart(2,'0')}.mp3`,
+  voiceCallMp3: i => `audio/voice/${String(i+1).padStart(2,'0')}.mp3`,
+};
+
+const DEFAULTS = {
+  name: 'のむらはると',
+  videoProb: 25,          // 返信のうち動画が飛んでくる確率(%)
+  replyDelayMin: 0.8, replyDelayMax: 2.2,
+  incoming: true,         // 相手から着信するか
+  callMin: 40, callMax: 120,   // 着信間隔(秒)
+  aiPrompt: '',           // ★AIの返信内容を入れる欄（下の generateAIReply で使えます）
+  messages: [
+    'なんや　犯すぞ','はい？','あーもういいから','それで？','アナルに棒挿れるぞ？',
+    'うるさいなぁ','君の顔が見たい//////','目から脱糞せよ','君の心臓が///❤','ころすぞ',
+    'レズビアンとゲイが付き合ったらどうなると思う？','オナニー大好き松尾くん','もう一回言って','僕....','アフリカの貧しい子どもなんだ.....',
+    'いいねーーーーーー','やめろって','は？','ママん毛','tinge',
+    '知らんな','ほんとに？付き合ってくれるの？','あとで話そ❤','そっかそーだね','見して貸して触らして',
+    'パン❤パコ❤','ちょ、まって❤','アフリカにボランティアに来なさい','ユニセフ教の信者だよ','毛が美しい'
+  ],
+  vcLines: [
+    'もしもし？見えてる？','おーい','ちょっと、こっち見ろって','聞こえてる？','画面ちっさ！',
+    'なに笑ってんの','今なにしてんの？','暇なんだけど','ちゃんと聞いてる？','ねえねえ',
+    'うるせえ','顔近い近い','電波悪くない？','もうちょい喋ってよ','まだ切らないで',
+    'ははは','マジでなに','おい','てかさ','見てて見てて'
+  ],
+  telLines: [
+    'もしもし、聞こえる？','あー、俺だけど','いま大丈夫？','ちょっと話そうぜ','ねえ聞いて',
+    'なんか言えよ','無言やめて','え、なに？','まじか','はいはい',
+    'それでさ','ちょっと待って','声遠いんだけど','ふーん','わかったわかった',
+    'うるせえ','もう切るよ？','あとでかけ直す','おーい','じゃあね'
+  ]
+};
+
+/* =========================================================
+   状態
+   ========================================================= */
+const LS_S='nomura_settings_v1', LS_M='nomura_msgs_v1';
+let S = loadSettings();
+let history = loadHistory();
+let inCall=false, ringing=false, bellOn=true, incomingTimer=null;
+
+function loadSettings(){
+  try{ const o=JSON.parse(localStorage.getItem(LS_S)||'null'); if(o) return Object.assign(structuredClone(DEFAULTS),o); }catch(e){}
+  return structuredClone(DEFAULTS);
+}
+function loadHistory(){ try{return JSON.parse(localStorage.getItem(LS_M)||'[]')}catch(e){return []} }
+function saveHistory(){ try{localStorage.setItem(LS_M,JSON.stringify(history.slice(-200)))}catch(e){} }
+
+const $=s=>document.querySelector(s);
+const msgsEl=$('#msgs');
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+const hhmm=t=>{const d=new Date(t);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')};
+
+/* アバター(SVG) */
+const AVATAR=`<circle cx="50" cy="50" r="50" fill="#fff"/><rect x="38" y="62" width="24" height="16" fill="#e9a36f"/><path d="M14 100c2-22 20-30 36-30s34 8 36 30z" fill="#f0508c"/><ellipse cx="50" cy="42" rx="19" ry="22" fill="#f2b27c"/><path d="M30 38c0-16 8-22 20-22s20 6 20 22c-4-8-10-12-20-12s-16 4-20 12z" fill="#4a3426"/><circle cx="43" cy="44" r="2.2" fill="#222"/><circle cx="57" cy="44" r="2.2" fill="#222"/><path d="M44 54q6 4 12 0" stroke="#7a3b2a" stroke-width="2" fill="none" stroke-linecap="round"/>`;
+['#hav','#callAv'].forEach(s=>$(s).innerHTML=AVATAR);
+function avatarEl(){const s=document.createElementNS('http://www.w3.org/2000/svg','svg');s.setAttribute('viewBox','0 0 100 100');s.setAttribute('class','av');s.innerHTML=AVATAR;return s}
+
+/* =========================================================
+   メッセージ表示
+   ========================================================= */
+function addMsg(m, persist=true){
+  m.t = m.t || Date.now();
+  if(persist){ history.push(m); saveHistory(); }
+  renderMsg(m);
+  scrollDown();
+}
+function renderMsg(m){
+  if(m.type==='sys'){ const d=document.createElement('div'); d.className='sys'; d.textContent=m.text; msgsEl.appendChild(d); return; }
+  const row=document.createElement('div'); row.className='row '+m.from;
+  const st=document.createElement('div'); st.className='stack';
+  if(m.type==='video'){
+    const w=document.createElement('div'); w.className='vidbub';
+    const v=document.createElement('video'); v.src=m.src; v.poster=m.poster||''; v.controls=true; v.playsInline=true; v.preload='metadata';
+    w.appendChild(v);
+    if(m.text){const c=document.createElement('div');c.className='cap';c.textContent=m.text;w.appendChild(c);}
+    st.appendChild(w);
+  }else{
+    const b=document.createElement('div'); b.className='bubble'; b.textContent=m.text; st.appendChild(b);
+  }
+  const meta=document.createElement('div'); meta.className='meta'; meta.textContent=hhmm(m.t); st.appendChild(meta);
+  if(m.from==='me'){ const r=document.createElement('div'); r.className='read'; r.textContent='既読'; st.appendChild(r); }
+  else row.appendChild(avatarEl());
+  row.appendChild(st); msgsEl.appendChild(row);
+}
+function scrollDown(){ requestAnimationFrame(()=>msgsEl.scrollTop=msgsEl.scrollHeight); }
+msgsEl.addEventListener('scroll',()=>{
+  $('#toLatest').style.display = (msgsEl.scrollHeight-msgsEl.scrollTop-msgsEl.clientHeight>200)?'block':'none';
+});
+$('#toLatest').onclick=scrollDown;
+function sysMsg(text){ addMsg({type:'sys',text}); }
+
+/* =========================================================
+   AIの返信
+   ========================================================= */
+/* ★★ ここがAIの返信ロジックを入れる欄 ★★
+   userText = あなたが送った文章 / S.aiPrompt = 設定画面の「AI内容」欄
+   文字列を return すればそれが返信になります。
+   null を返すと、設定の「返信30パターン」からランダムで選ばれます。 */
+async function generateAIReply(userText){
+  // 例: if(userText.includes('こんにちは')) return 'おう';
+  return null;
+}
+
+let lastMsgIdx=-1;
+function randomPattern(){
+  const list=S.messages.map(s=>s.trim()).filter(Boolean);
+  if(!list.length) return '…';
+  let i; do{ i=Math.floor(Math.random()*list.length) }while(list.length>1&&i===lastMsgIdx);
+  lastMsgIdx=i; return list[i];
+}
+function showTyping(){
+  const row=document.createElement('div'); row.className='row ai typing';
+  row.appendChild(avatarEl());
+  const b=document.createElement('div'); b.className='bubble'; b.innerHTML='<i></i><i></i><i></i>';
+  row.appendChild(b); msgsEl.appendChild(row); scrollDown();
+  return ()=>row.remove();
+}
+function sendRandomVideo(){
+  const i=Math.floor(Math.random()*ASSETS.videos.length);
+  addMsg({from:'ai',type:'video',src:ASSETS.videos[i],poster:ASSETS.posters[i],text:pick(ASSETS.videoMessages)});
+}
+async function aiRespond(userText){
+  const stop=showTyping();
+  const wait=rnd(S.replyDelayMin,S.replyDelayMax)*1000;
+  let custom=null;
+  try{ custom=await generateAIReply(userText); }catch(e){ console.warn(e); }
+  await new Promise(r=>setTimeout(r,wait));
+  stop();
+  if(!custom && Math.random()*100<S.videoProb){ sendRandomVideo(); return; }
+  addMsg({from:'ai',type:'text',text:custom||randomPattern()});
+}
+function sendUser(){
+  const el=$('#inp'); const text=el.value.trim(); if(!text) return;
+  el.value=''; unlockAudio();
+  addMsg({from:'me',type:'text',text});
+  aiRespond(text);
+}
+$('#inp').addEventListener('keydown',e=>{ if(e.key==='Enter'&&!e.isComposing){ e.preventDefault(); sendUser(); }});
+
+/* =========================================================
+   音（着信音 / mp3再生）
+   ========================================================= */
+let actx=null, ringNodes=null;
+function unlockAudio(){
+  try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); if(actx.state==='suspended') actx.resume(); }catch(e){}
+}
+document.addEventListener('pointerdown',unlockAudio);
+function startRing(){
+  if(!bellOn||!actx||actx.state!=='running'){ return; }
+  let on=true;
+  const beep=()=>{
+    if(!on) return;
+    const t=actx.currentTime;
+    [[880,0],[660,.18],[880,.5],[660,.68]].forEach(([f,d])=>{
+      const o=actx.createOscillator(), g=actx.createGain();
+      o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(actx.destination);
+      g.gain.setValueAtTime(0,t+d); g.gain.linearRampToValueAtTime(.18,t+d+.02); g.gain.linearRampToValueAtTime(0,t+d+.16);
+      o.start(t+d); o.stop(t+d+.18);
+    });
+  };
+  beep(); const iv=setInterval(beep,1800);
+  ringNodes=()=>{on=false;clearInterval(iv)};
+}
+function stopRing(){ if(ringNodes){ringNodes();ringNodes=null} }
+
+/* 台詞mp3：ファイルが無い間は文字＋音声合成で代用 */
+let lineAudio=null, lineTimer=null, lineKind=null, lastLine=-1, muted=false;
+function playLine(kind){
+  clearTimeout(lineTimer);
+  if(!inCall) return;
+  const lines = kind==='video'?S.vcLines:S.telLines;
+  const mp3 = kind==='video'?ASSETS.videoCallMp3:ASSETS.voiceCallMp3;
+  let i; do{ i=Math.floor(Math.random()*20) }while(i===lastLine);
+  lastLine=i;
+  const text=(lines[i]||'').trim();
+  const next=()=>{ if(inCall) lineTimer=setTimeout(()=>playLine(kind),rnd(1500,4000)); };
+  showCaption(text);
+  const a=new Audio(mp3(i)); a.muted=muted; lineAudio=a;
+  let fell=false;
+  const fallback=()=>{
+    if(fell) return; fell=true;
+    if(text&&!muted&&'speechSynthesis' in window){
+      const u=new SpeechSynthesisUtterance(text); u.lang='ja-JP'; u.onend=next; u.onerror=()=>setTimeout(next,2500);
+      speechSynthesis.cancel(); speechSynthesis.speak(u);
+    }else lineTimer=setTimeout(next,2500);
+  };
+  a.addEventListener('ended',next);
+  a.addEventListener('error',fallback);
+  a.play().catch(fallback);
+}
+function stopLine(){
+  clearTimeout(lineTimer);
+  if(lineAudio){ lineAudio.onended=null; lineAudio.pause(); lineAudio=null; }
+  if('speechSynthesis' in window) speechSynthesis.cancel();
+  hideCaption();
+}
+function showCaption(t){ const c=$('#caption'); c.textContent=t; c.classList.toggle('show',!!t); }
+function hideCaption(){ $('#caption').classList.remove('show'); }
+
+/* =========================================================
+   通話
+   ========================================================= */
+const callEl=$('#call'); let callStart=0, callTick=null, callKind='video', callIncoming=false, ringTimeout=null;
+const ICON_END='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 9c-3.5 0-6.8 1.1-9 3.2-.4.4-.4 1.1 0 1.5l1.6 1.6c.4.4 1 .4 1.4.1l2-1.5c.3-.2.5-.6.5-1V12c1.4-.5 3-.5 4.5 0v1c0 .4.2.8.5 1l2 1.5c.4.3 1 .3 1.4-.1l1.6-1.6c.4-.4.4-1.1 0-1.5C18.800 10.100 15.500 9 12 9z"/></svg>';
+const ICON_OK='<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.600 10.800a15 15 0 006.600 6.600l2.200-2.200a1 1 0 011-.25c1.100.37 2.300.57 3.600.57a1 1 0 011 1V20a1 1 0 01-1 1A17 17 0 013 4a1 1 0 011-1h3.500a1 1 0 011 1c0 1.300.2 2.500.57 3.600a1 1 0 01-.25 1z"/></svg>';
+
+function openCall(kind,incoming){
+  if(inCall||ringing) return;
+  unlockAudio(); callKind=kind; callIncoming=incoming;
+  $('#callName').textContent=S.name;
+  callEl.className='show '+(kind==='video'?'video':'voice');
+  $('#callGif').src = kind==='video'?ASSETS.callGif:'';
+  if(incoming){
+    ringing=true; callEl.classList.add('ringing');
+    $('#callStat').textContent=(kind==='video'?'ビデオ通話':'音声通話')+'の着信…';
+    $('#callBtns').innerHTML=`<button class="cbtn end" id="cDecline">${ICON_END}</button><button class="cbtn ok" id="cAccept">${ICON_OK}</button>`;
+    $('#cDecline').onclick=()=>declineCall(); $('#cAccept').onclick=()=>connectCall();
+    startRing(); if(navigator.vibrate) navigator.vibrate([400,200,400,200,400]);
+    ringTimeout=setTimeout(()=>missCall(),20000);
+  }else{
+    ringing=true; callEl.classList.add('ringing');
+    $('#callStat').textContent='呼び出し中…';
+    $('#callBtns').innerHTML=`<button class="cbtn end" id="cDecline">${ICON_END}</button>`;
+    $('#cDecline').onclick=()=>{ clearTimeout(ringTimeout); closeCall(); sysMsg('通話をキャンセルしました'); };
+    ringTimeout=setTimeout(()=>connectCall(),rnd(1500,3000));
+  }
+}
+function connectCall(){
+  clearTimeout(ringTimeout); stopRing(); ringing=false; inCall=true; muted=false;
+  callEl.classList.remove('ringing');
+  callStart=Date.now();
+  const upd=()=>{const s=Math.floor((Date.now()-callStart)/1000);$('#callStat').textContent=String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+  upd(); callTick=setInterval(upd,500);
+  $('#callBtns').innerHTML=`<button class="cbtn mute" id="cMute">🎤</button><button class="cbtn end" id="cEnd">${ICON_END}</button>`;
+  $('#cEnd').onclick=hangUp;
+  $('#cMute').onclick=e=>{ muted=!muted; e.currentTarget.classList.toggle('on',muted); e.currentTarget.textContent=muted?'🔇':'🎤'; if(lineAudio) lineAudio.muted=muted; if(muted&&'speechSynthesis' in window) speechSynthesis.cancel(); };
+  lineTimer=setTimeout(()=>playLine(callKind),800);
+}
+function hangUp(){
+  const s=Math.floor((Date.now()-callStart)/1000);
+  const label=(callKind==='video'?'ビデオ通話':'音声通話')+' '+String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+  closeCall(); sysMsg(label);
+}
+function declineCall(){ closeCall(); sysMsg((callKind==='video'?'ビデオ通話':'音声通話')+'を拒否しました'); setTimeout(()=>aiRespond('__declined'),600); }
+function missCall(){ closeCall(); sysMsg('不在着信（'+(callKind==='video'?'ビデオ通話':'音声通話')+'）'); }
+function closeCall(){
+  clearTimeout(ringTimeout); stopRing(); stopLine(); clearInterval(callTick);
+  inCall=false; ringing=false; callEl.className=''; $('#callGif').src='';
+  if(navigator.vibrate) navigator.vibrate(0);
+}
+
+/* 相手からの着信（ランダム） */
+function scheduleIncoming(){
+  clearTimeout(incomingTimer);
+  if(!S.incoming) return;
+  const lo=Math.max(5,+S.callMin||40), hi=Math.max(lo,+S.callMax||120);
+  incomingTimer=setTimeout(()=>{
+    if(!inCall&&!ringing&&!$('#set').classList.contains('show')) openCall(Math.random()<.5?'video':'voice',true);
+    scheduleIncoming();
+  },rnd(lo,hi)*1000);
+}
+
+/* =========================================================
+   ヘッダー・下部ボタン
+   ========================================================= */
+$('#bVideo').onclick=()=>openCall('video',false);
+$('#bVoice').onclick=()=>openCall('voice',false);
+$('#bLive').onclick=()=>{ unlockAudio(); const stop=showTyping(); setTimeout(()=>{stop();sendRandomVideo()},900); };
+const BGS=['#92b3c8','#c9b8a6','#a8c7a0','#c4a8c9','#9fa8da','#444a5a'];
+let bgI=+localStorage.getItem('nomura_bg')||0; $('#app').style.background=BGS[bgI%BGS.length];
+$('#bPalette').onclick=()=>{ bgI=(bgI+1)%BGS.length; $('#app').style.background=BGS[bgI]; localStorage.setItem('nomura_bg',bgI); };
+$('#bBell').onclick=e=>{ bellOn=!bellOn; e.currentTarget.classList.toggle('off',!bellOn); unlockAudio(); };
+$('#bPlus').onclick=()=>{ $('#emojis').classList.remove('show'); $('#menu').classList.toggle('show'); };
+$('#menu').onclick=e=>{
+  const a=e.target.dataset.a; if(!a) return; $('#menu').classList.remove('show');
+  if(a==='video') $('#bLive').click(); if(a==='vc') openCall('video',false); if(a==='tel') openCall('voice',false);
+  if(a==='clear'&&confirm('履歴を消しますか？')){ history=[]; saveHistory(); msgsEl.innerHTML=''; }
+};
+const EMO=['😀','😂','🤣','😅','😎','😡','😭','🥺','👍','🙏','🔥','💀','👀','🎉','❤️','🤔'];
+$('#emojis').innerHTML=EMO.map(e=>`<button>${e}</button>`).join('');
+$('#bEmoji').onclick=()=>{ $('#menu').classList.remove('show'); $('#emojis').classList.toggle('show'); };
+$('#emojis').onclick=e=>{ if(e.target.tagName==='BUTTON'){ $('#inp').value+=e.target.textContent; $('#inp').focus(); } };
+/* 音声入力 */
+(function(){
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition; const b=$('#bMic');
+  if(!SR){ b.style.opacity=.3; return; }
+  const r=new SR(); r.lang='ja-JP'; let on=false;
+  r.onresult=e=>{ $('#inp').value+=e.results[0][0].transcript; };
+  r.onend=()=>{ on=false; b.classList.remove('on'); };
+  b.onclick=()=>{ if(on){r.stop();return;} try{r.start();on=true;b.classList.add('on');}catch(e){} };
+})();
+
+/* =========================================================
+   設定画面
+   ========================================================= */
+let tab='gen', draft=null;
+function openSettings(){ draft=structuredClone(S); tab='gen'; $('#set').classList.add('show'); renderTab(); }
+function renderTab(){
+  document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.t===tab));
+  const body=$('#setBody'); body.innerHTML='';
+  if(tab==='gen'){
+    body.innerHTML=`
+    <div class="card"><label>AIの名前</label><input type="text" id="g_name" value="${esc(draft.name)}"></div>
+    <div class="card"><label>返信のうち動画が飛んでくる確率（%）</label><input type="number" id="g_vp" min="0" max="100" value="${draft.videoProb}">
+      <label>返信までの時間（秒）最小 / 最大</label><div class="inline"><input type="number" step="0.1" id="g_d1" value="${draft.replyDelayMin}" style="width:90px"><input type="number" step="0.1" id="g_d2" value="${draft.replyDelayMax}" style="width:90px"></div></div>
+    <div class="card"><label><input type="checkbox" id="g_inc" ${draft.incoming?'checked':''}> 相手（AI）から着信する</label>
+      <label>着信の間隔（秒）最小 / 最大</label><div class="inline"><input type="number" id="g_c1" value="${draft.callMin}" style="width:90px"><input type="number" id="g_c2" value="${draft.callMax}" style="width:90px"></div>
+      <div class="inline" style="margin-top:8px"><button id="t_vc">今すぐ ビデオ着信</button><button id="t_tel">今すぐ 音声着信</button></div></div>
+    <div class="card"><label>★ AIの返信内容（自由入力欄）</label>
+      <p class="hint">ここに入力した内容は <code>S.aiPrompt</code> に保存されます。コード内の <code>generateAIReply()</code> から使えます（今はまだ未使用）。</p>
+      <textarea id="g_prompt">${esc(draft.aiPrompt)}</textarea></div>
+    <div class="card"><p class="hint"><b>mp3の置き場所</b><br>ビデオ通話：<code>audio/video/01.mp3</code>〜<code>20.mp3</code><br>音声通話：<code>audio/voice/01.mp3</code>〜<code>20.mp3</code><br>ファイルが無い間は、台詞テキストを字幕表示＋音声合成で代用します。台詞タブの番号はmp3の番号と対応しています。</p></div>`;
+    $('#t_vc').onclick=()=>{collect();S=structuredClone(draft);$('#set').classList.remove('show');openCall('video',true)};
+    $('#t_tel').onclick=()=>{collect();S=structuredClone(draft);$('#set').classList.remove('show');openCall('voice',true)};
+  }else{
+    const key=tab==='msg'?'messages':tab==='vc'?'vcLines':'telLines';
+    const n=tab==='msg'?30:20;
+    while(draft[key].length<n) draft[key].push('');
+    body.innerHTML=`<div class="card"><p class="hint">${tab==='msg'?'AIが返すメッセージ（空欄はスキップされます）。':'この番号のmp3が流れる時に表示（mp3が無い時は読み上げ）される台詞。'}</p>`+
+      draft[key].slice(0,n).map((t,i)=>`<div class="item"><b>${i+1}</b><input type="text" data-k="${key}" data-i="${i}" value="${esc(t)}"></div>`).join('')+`</div>`;
+  }
+}
+function collect(){
+  if(tab==='gen'){
+    draft.name=$('#g_name').value.trim()||DEFAULTS.name;
+    draft.videoProb=Math.min(100,Math.max(0,+$('#g_vp').value||0));
+    draft.replyDelayMin=+$('#g_d1').value||0.5; draft.replyDelayMax=Math.max(draft.replyDelayMin,+$('#g_d2').value||1);
+    draft.incoming=$('#g_inc').checked; draft.callMin=+$('#g_c1').value||40; draft.callMax=+$('#g_c2').value||120;
+    draft.aiPrompt=$('#g_prompt').value;
+  }else{
+    document.querySelectorAll('#setBody input[data-k]').forEach(el=>{ draft[el.dataset.k][+el.dataset.i]=el.value; });
+  }
+}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+$('#tabs').onclick=e=>{ const t=e.target.dataset.t; if(!t) return; collect(); tab=t; renderTab(); };
+$('#bSet').onclick=openSettings;
+$('#setSave').onclick=()=>{ collect(); S=structuredClone(draft); localStorage.setItem(LS_S,JSON.stringify(S)); applyName(); $('#set').classList.remove('show'); scheduleIncoming(); };
+$('#setReset').onclick=()=>{ if(confirm('設定を初期値に戻しますか？')){ draft=structuredClone(DEFAULTS); renderTab(); } };
+function applyName(){ $('#hname').textContent=S.name; document.title=S.name+' - チャット'; }
+
+/* =========================================================
+   起動
+   ========================================================= */
+applyName();
+history.forEach(m=>renderMsg(m)); scrollDown();
+if(!history.length){ setTimeout(()=>addMsg({from:'ai',type:'text',text:'なに？'}),600); }
+scheduleIncoming();
+</script>
+</body>
+</html>
